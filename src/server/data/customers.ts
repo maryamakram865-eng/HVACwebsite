@@ -8,12 +8,18 @@ export const getCustomer = async (id: string) => (await read()).customers.find((
 
 export type CustomerInput = Omit<Customer, "id">;
 
-export const createCustomer = (input: CustomerInput) =>
-  transaction((db) => {
-    const customer = { ...input, id: nextId(db, "C", 3) };
-    db.customers.push(customer);
-    return customer;
-  });
+export const createCustomer = (input: CustomerInput) => transaction((db) => insertCustomer(db, input));
+
+/** Adds a customer inside a transaction that is already running (the job form saves a new customer and the job together). */
+export function insertCustomer(db: Db, input: CustomerInput, { rejectDuplicate = false } = {}) {
+  if (rejectDuplicate) {
+    const same = db.customers.find((c) => sameKey(c) === sameKey(input));
+    if (same) throw new UserError(`${same.name} (${same.id}) is already on file with the same phone and address. Choose them under "Existing customer".`);
+  }
+  const customer = { ...input, id: nextId(db, "C", 3) };
+  db.customers.push(customer);
+  return customer;
+}
 export const updateCustomer = (id: string, input: CustomerInput) =>
   transaction((db) => {
     const customer = db.customers.find((c) => c.id === id);

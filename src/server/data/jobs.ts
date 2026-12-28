@@ -2,6 +2,7 @@ import "server-only";
 import { formatTime } from "@/lib/dates";
 import { inStock, unitName } from "@/lib/equipment";
 import { findClash, holdsSlot } from "@/lib/schedule";
+import { insertCustomer, type CustomerInput } from "@/server/data/customers";
 import { jobHolding } from "@/server/data/equipment";
 import { UserError } from "@/server/errors";
 import { nextId, read, transaction, type Db } from "@/server/store";
@@ -54,8 +55,13 @@ function checkLinkedSlot(db: Db, input: JobInput, appointment: Appointment | und
   if (clash) throw new UserError(`The linked appointment ${appointment.id} would clash with ${clash.id} at ${formatTime(clash.start)}. Change the date or technician.`);
 }
 
-export const createJob = (input: JobInput, appointmentId: string | null) =>
+/** With `newCustomer`, the customer is added in the same step: if the job can't be saved, neither is the customer. */
+export const createJob = (input: JobInput, appointmentId: string | null, newCustomer?: CustomerInput) =>
   transaction((db) => {
+    if (newCustomer) {
+      if (appointmentId) throw new UserError("A job from an appointment keeps the appointment's customer.");
+      input = { ...input, customerId: insertCustomer(db, newCustomer, { rejectDuplicate: true }).id };
+    }
     const appointment = appointmentId ? db.appointments.find((a) => a.id === appointmentId) : undefined;
     if (appointmentId && !appointment) throw new UserError("This appointment no longer exists.");
     if (appointment?.jobId) throw new UserError(`Appointment ${appointment.id} already has job ${appointment.jobId}.`);

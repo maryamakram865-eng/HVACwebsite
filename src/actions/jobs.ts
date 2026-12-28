@@ -1,14 +1,15 @@
 "use server";
 import { run } from "@/server/action";
 import { createJob, setJobStatus, updateJob } from "@/server/data/jobs";
-import { date, list, number, oneOf, text } from "@/server/form";
+import { customerFields, date, list, number, oneOf, text } from "@/server/form";
 import { JOB_STATUSES, SERVICE_TYPES, type FormState } from "@/types";
 
 export async function saveJob(_: FormState, fd: FormData): Promise<FormState> {
   return run("records", async () => {
     const id = text(fd, "id", "ID", { required: false });
+    const newCustomer = !id && fd.get("customerMode") === "new" ? customerFields(fd, "newCustomer.") : undefined;
     const input = {
-      customerId: text(fd, "customerId", "Customer"),
+      customerId: newCustomer ? "" : text(fd, "customerId", "Customer"),
       technicianId: text(fd, "technicianId", "Technician"),
       service: text(fd, "service", "Service"),
       type: oneOf(fd, "type", "Service type", SERVICE_TYPES),
@@ -22,7 +23,7 @@ export async function saveJob(_: FormState, fd: FormData): Promise<FormState> {
       await updateJob(id, input);
       return `/jobs/${id}`;
     }
-    const job = await createJob(input, text(fd, "appointmentId", "Appointment", { required: false }) || null);
+    const job = await createJob(input, text(fd, "appointmentId", "Appointment", { required: false }) || null, newCustomer);
     return `/jobs/${job.id}`;
   });
 }

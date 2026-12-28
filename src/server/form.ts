@@ -3,6 +3,21 @@ import { round2 } from "@/lib/billing";
 import { UserError } from "@/server/errors";
 
 // Read and validate form values. Each throws a UserError naming the field.
+
+/** The customer fields in the client's order. `prefix` reads e.g. "newCustomer.name" on the job form. */
+export function customerFields(fd: FormData, prefix = "") {
+  const f = (name: string) => prefix + name;
+  return {
+    name: text(fd, f("name"), "Name"),
+    saleDate: optionalDate(fd, f("saleDate"), "Sale date"),
+    installationDate: optionalDate(fd, f("installationDate"), "Installation date"),
+    description: text(fd, f("description"), "Description", { required: false, max: 2000 }),
+    leadSource: text(fd, f("leadSource"), "Lead source", { required: false, max: 100 }),
+    phone: text(fd, f("phone"), "Ph", { required: false, max: 40 }),
+    address: text(fd, f("address"), "Address", { required: false, max: 300 }),
+    email: text(fd, f("email"), "Email ID", { required: false }),
+  };
+}
 export function text(fd: FormData, name: string, label: string, { required = true, max = 200 } = {}) {
   const value = String(fd.get(name) ?? "").trim();
   if (required && !value) throw new UserError(`${label} is required.`);
