@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/actions/auth";
+import ThemeToggle from "@/components/layout/ThemeToggle";
 import { nav } from "@/config/nav";
 import { can, roleLabel } from "@/lib/permissions";
 import type { SessionUser } from "@/types";
@@ -20,6 +21,7 @@ export default function Sidebar({ user }: { user: SessionUser }) {
           return <Link key={n.href} href={n.href} className={`nv${on ? " on" : ""}`} aria-current={on ? "page" : undefined}>{n.label}</Link>;
         })}
       </nav>
+      <ThemeToggle />
       <div className="sb-user">
         <Link href="/account" className="sb-me" title="Your account and password">
           <i aria-hidden="true">{user.name.trim().charAt(0).toUpperCase()}</i>

@@ -35,6 +35,7 @@ src/server/form.ts, errors.ts  form validation; UserError = message shown on the
 src/data/seed.ts               demoData() (demo file) and startingData() (new database: admin from env)
 src/lib/                       pure helpers: billing (invoice maths), equipment (unit status, warranty), csv (sheet, date and money parsing), dates, schedule (clashes), permissions, status, format, range, calendar, names
 src/config/                    business.ts (contact details, tax, payment terms, time zone), nav.ts (menu)
+src/components/layout/ThemeToggle.tsx   light/dark switch in the sidebar
 src/components/ui/             DataTable, RecordsTable (search + filters + sorting), KpiCard + CountUp + KpiRow (expand button for a row of cards), StatusPill, charts, PrintButton
 src/components/forms/          ActionForm (form + error/notice + saving/saved state), Field, Options, ImportForm
 src/components/<area>/         views and forms for each area
@@ -48,7 +49,7 @@ src/types/index.ts             shared types and option lists
 - Pages and actions never import `server/store.ts`; only `server/data/*` does.
 - List pages use `RecordsTable`; simple tables use `DataTable`; forms use `ActionForm` + `Field`.
 - Dates are plain strings (`YYYY-MM-DD`, `YYYY-MM-DDTHH:mm`); use `lib/dates.ts`, not `new Date()`.
-- Colours live in `globals.css`; status colours in `lib/status.ts`.
+- Colours live in `globals.css` as variables (light values in `:root`, dark in `html[data-theme=dark]`); never write a raw colour in a rule, add a variable with both values. Status colours in `lib/status.ts`.
 
 ## Database
 `server/store.ts` keeps all data as one JSON document. With `DATABASE_URL` it is row 1 of `app_data` in Postgres, and every `transaction(...)` is a real transaction that locks the row (`select ... for update`), so several servers can't overwrite each other's changes. Reads may reuse data up to 1.5 s old; changes always work on fresh data. This is fine up to a few thousand records. When it grows past that, split the document into one table per array (invoice lines, payments and job parts as child tables) and rewrite the function bodies in `src/server/data/*.ts`, keeping names and return types; pages, components and actions should not need changes. `createInvoice` and `cancelInvoice` must stay all-or-nothing because they also change units. Bump `DB_VERSION` (store.ts and seed.ts) when the Db shape changes.
@@ -88,6 +89,7 @@ Set `SESSION_SECRET`, `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (and `B
 - The donut background circle needs `fill:none`; without it the centre fills black and hides the total.
 - One font for the whole app: Plus Jakarta Sans, loaded by `next/font/google` and exposed as `--font-sans` on `<html>`. It is self-hosted at build time, so there is no runtime request to Google. Do not add a second font; it would add load.
 - Navigation speed: `src/app/(app)/loading.tsx` gives instant feedback and lets Next prefetch the loading state. `experimental.staleTimes.dynamic` is 0, so every tab click loads current data, including changes other people made. (It was 60 s; a page cached in one browser kept showing old lists for up to a minute after someone else saved.) Server actions also call `revalidatePath("/", "layout")`.
+- Dark mode: a switch at the bottom of the sidebar, remembered per browser (localStorage `theme`). Light unless dark was chosen. A small script in the root layout applies it before the page draws, so there is no flash. Switching wipes the new colours in from the left using the browser's View Transitions; browsers without them, and reduced motion, switch instantly. Dark applies on screen only, so printed invoices stay light; the logo keeps its white box.
 - Motion is CSS only (plus the tiny `CountUp` for KPI numbers), on opacity, transform, colour and shadow, with short durations. No animation library and no layout animations. Entrance animations use fill-mode `backwards` so they don't block hover transforms afterwards. `prefers-reduced-motion` turns them off.
 - New job form: "Existing customer / New customer" switch. New customer shows the client's customer fields and is saved in the same transaction as the job (`createJob(..., newCustomer)`), so a failed job saves no customer. A new customer with the same name, phone and address as one on file is refused (same rule as imports). Not offered when editing a job or creating one from an appointment.
 - Only Completed jobs can be invoiced. A job with an active invoice can't be edited or change status; cancel the invoice first. The job page hides the status form and the invoice button until the job is Completed.
